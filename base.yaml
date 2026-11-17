@@ -78,6 +78,7 @@ dns:
     # ---- 小程序服务（直连） ----
     - "+.yskjyun.net"
     - "+.yufanai.com"
+    - "+.eprintsw.com"
     # ---- [共用] NTP 时间同步 ----
     - "time.android.com"
     - "time.apple.com"
