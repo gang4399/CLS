@@ -31,9 +31,11 @@ find-process-mode: strict
 keep-alive-idle: 360
 keep-alive-interval: 30
 
-# IPv6 测试开关：当前注释状态表示不在此处显式关闭
-# 测试时取消注释，并同时删除 dns 下 ipv6 的注释，以及 tun.route-address 里的 "::/1" 和 "8000::/1"
-# ipv6: false
+# ---------- IPv6 ----------
+# 当前：IPv6 已全部关闭（共三处联动：顶层 ipv6、dns.ipv6、tun 的 IPv6 路由）
+# 恢复 IPv6 时：注释掉下面这行 ipv6: false，注释掉 dns 下的 ipv6: false，
+# 并取消注释 tun.route-address 与 tun.route-exclude-address 里标注"IPv6"的条目
+ipv6: false
 
 # ---------- GeoData ----------
 geodata-mode: true
@@ -59,8 +61,8 @@ dns:
   # 仅本机监听；TUN 已通过 dns-hijack 接管，无需对局域网开放
   listen: 127.0.0.1:1053
 
-  # 当前不显式关闭 DNS IPv6（测试项）
-  # ipv6: false
+  # 关闭 DNS 的 IPv6（AAAA 记录）解析，与顶层 ipv6 联动
+  ipv6: false
 
   enhanced-mode: fake-ip
   fake-ip-range: 198.18.0.1/16
@@ -369,13 +371,13 @@ tun:
     - "any:53"
     - "tcp://any:53"
 
-  # IPv4 全局路由
+  # IPv4 全局路由（IPv6 已关闭，IPv6 路由段已注释）
   route-address:
     - 0.0.0.0/1
     - 128.0.0.0/1
-    # IPv6 路由（做 IPv6 测试时删除下面两行）
-    - "::/1"
-    - "8000::/1"
+    # IPv6 路由：已关闭 IPv6，恢复时取消下面两行注释
+    # - "::/1"
+    # - "8000::/1"
 
   # 排除局域网、私有地址、组播及 CGNAT（含打印机发现所需的 mDNS 组播）
   route-exclude-address:
@@ -386,10 +388,10 @@ tun:
     - 169.254.0.0/16
     - 224.0.0.0/4
     - 100.64.0.0/10
-    # IPv6：私有(ULA)、链路本地、组播
-    - "fc00::/7"
-    - "fe80::/10"
-    - "ff00::/8"
+    # IPv6：私有(ULA)、链路本地、组播（已关闭 IPv6，恢复时取消下面三行注释）
+    # - "fc00::/7"
+    # - "fe80::/10"
+    # - "ff00::/8"
 
   # 手机端默认值；桌面端可改为 1450
   mtu: 1400
