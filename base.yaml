@@ -77,10 +77,14 @@ dns:
     - "+.lan"
     - "+.local"
     - "+.direct"
-    # ---- 小程序服务（直连） ----
+    # ---- 程序服务（直连） ----
     - "+.yskjyun.net"
     - "+.yufanai.com"
     - "+.eprintsw.com"
+    - "+.cubeagent.app"
+    - "models.969991.xyz"
+    - "+.gh-proxy.org"
+
     # ---- [共用] NTP 时间同步 ----
     - "time.android.com"
     - "time.apple.com"
