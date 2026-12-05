@@ -1,0 +1,487 @@
+# ============================================================
+# Mihomo Ninja / HarmonyOS NEXT 基础配置
+# 目标：鸿蒙 NEXT + 卓易通/出境易容器应用分流
+# 桌面端使用时仅需改 tun.mtu（如 1450）
+#
+# 维护提醒：客户端 UI「覆写增强」里的 DNS 输入框（fake-ip-filter、
+# fallback、nameserver 等）可能覆盖本文件同名项，修改后必须同步。
+# 当前 fake-ip-filter 使用 Mihomo rule 模式，条目带有 fake-ip/real-ip 动作；
+# sniffer.skip-domain 仍是独立的嗅探排除列表，两者语法和用途不同。
+#
+# 注意：本文件作为 subconverter 的 clash_rule_base 使用，里面写的
+# rules: 段会被 ini 生成的规则覆盖，所以不要在这里写 rules:，
+# 规则统一在 2mm.ini 的 ruleset= 里引用。
+# ============================================================
+
+# ---------- 日志 ----------
+# 当前排查期用 info；稳定后改回 warning 省电
+log-level: info
+
+# ---------- 状态持久化 ----------
+profile:
+  store-selected: true
+  store-fake-ip: true
+
+# ---------- 基础连接 ----------
+tcp-concurrent: true
+unified-delay: true
+find-process-mode: strict
+
+# TCP 长连接保活
+keep-alive-idle: 360
+keep-alive-interval: 30
+
+# ---------- IPv6 ----------
+# 当前：IPv6 已全部关闭（共三处联动：顶层 ipv6、dns.ipv6、tun 的 IPv6 路由）
+# 恢复 IPv6 时：注释掉下面这行 ipv6: false，注释掉 dns 下的 ipv6: false，
+# 并取消注释 tun.route-address 与 tun.route-exclude-address 里标注"IPv6"的条目
+ipv6: false
+
+# ---------- GeoData ----------
+geodata-mode: true
+geo-auto-update: true
+geo-update-interval: 72
+
+geox-url:
+  geoip: "https://raw.githubusercontent.com/Loyalsoldier/geoip/release/geoip-only-cn-private.dat"
+  geosite: "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat"
+  mmdb: "https://raw.githubusercontent.com/Loyalsoldier/geoip/release/Country-only-cn-private.mmdb"
+
+# ============================================================
+# DNS
+# ============================================================
+dns:
+  enable: true
+
+  # 优先尝试 HTTP/3；不代表强制所有请求使用 HTTP/3
+  prefer-h3: true
+
+  cache-algorithm: arc
+
+  # 仅本机监听；TUN 已通过 dns-hijack 接管，无需对局域网开放
+  listen: 127.0.0.1:1053
+
+  # 关闭 DNS 的 IPv6（AAAA 记录）解析，与顶层 ipv6 联动
+  ipv6: false
+
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+
+  # Rule 模式：按顺序决定域名返回 Fake-IP 还是真实 IP。
+  # 默认策略在末尾 MATCH,real-ip：未明确列入 Fake-IP 名单的域名均返回真实 IP。
+  # 目的：降低容器内原生应用/系统应用拿到 Fake-IP、但映射记录不同步的概率。
+  fake-ip-filter-mode: rule
+  fake-ip-filter:
+    # ---- 优先明确返回真实 IP：国内、私有及本地域名 ----
+    - "GEOSITE,cn,real-ip"
+    - "GEOSITE,private,real-ip"
+    - "DOMAIN-SUFFIX,lan,real-ip"
+    - "DOMAIN-SUFFIX,local,real-ip"
+    - "DOMAIN-SUFFIX,direct,real-ip"
+
+    # ---- [共用] NTP 时间同步：真实 IP ----
+    - "DOMAIN,time.android.com,real-ip"
+    - "DOMAIN,time.apple.com,real-ip"
+    - "DOMAIN,time.cloudflare.com,real-ip"
+    - "DOMAIN,time.google.com,real-ip"
+    - "DOMAIN,pool.ntp.org,real-ip"
+    - "DOMAIN-SUFFIX,pool.ntp.org,real-ip"
+    - "DOMAIN,time1.cloud.tencent.com,real-ip"
+    - "DOMAIN-SUFFIX,ntp.tencent.com,real-ip"
+    - "DOMAIN-SUFFIX,ntp.aliyun.com,real-ip"
+    - "DOMAIN,ntp1.aliyun.com,real-ip"
+    - "DOMAIN,ntp2.aliyun.com,real-ip"
+    - "DOMAIN,ntp3.aliyun.com,real-ip"
+    - "DOMAIN,ntp4.aliyun.com,real-ip"
+    - "DOMAIN,ntp5.aliyun.com,real-ip"
+    - "DOMAIN,ntp6.aliyun.com,real-ip"
+    - "DOMAIN,ntp7.aliyun.com,real-ip"
+    - "DOMAIN-SUFFIX,ntp.ntsc.ac.cn,real-ip"
+    - "DOMAIN-SUFFIX,cn.ntp.org.cn,real-ip"
+
+    # ---- [共用] 微软网络连通性检测：真实 IP ----
+    - "DOMAIN-SUFFIX,msftncsi.com,real-ip"
+    - "DOMAIN-SUFFIX,msftconnecttest.com,real-ip"
+
+    # ---- [共用] 华为 / 鸿蒙 / 卓易通服务：真实 IP ----
+    - "DOMAIN-SUFFIX,huawei.com,real-ip"
+    - "DOMAIN-SUFFIX,dbankcloud.cn,real-ip"
+    - "DOMAIN-SUFFIX,dbankcloud.com,real-ip"
+    - "DOMAIN-SUFFIX,hicloud.com,real-ip"
+    - "DOMAIN-SUFFIX,huaweicloud.com,real-ip"
+    - "DOMAIN-SUFFIX,droi.com,real-ip"
+    - "DOMAIN-SUFFIX,droitong.com,real-ip"
+    - "DOMAIN-SUFFIX,droigroup.com,real-ip"
+    - "DOMAIN-SUFFIX,droibaascdn.com,real-ip"
+    - "DOMAIN,connectivitycheck.platform.hicloud.com,real-ip"
+
+    # ---- [共用] Google 中国及 GMS 核心：真实 IP ----
+    - "DOMAIN,lens.l.google.com,real-ip"
+    - "DOMAIN,google.cn,real-ip"
+    - "DOMAIN-SUFFIX,google.cn,real-ip"
+    - "DOMAIN,checkin.google.com,real-ip"
+    - "DOMAIN,www.googleapis.com,real-ip"
+    - "DOMAIN,oauth2.googleapis.com,real-ip"
+    - "DOMAIN-SUFFIX,services.googleapis.cn,real-ip"
+    - "DOMAIN-SUFFIX,xn--ngstr-lra8j.com,real-ip"
+    - "DOMAIN,mtalk.google.com,real-ip"
+    - "DOMAIN-SUFFIX,mtalk.google.com,real-ip"
+    - "DOMAIN,android.clients.google.com,real-ip"
+    - "DOMAIN,connectivity.gstatic.com,real-ip"
+    - "DOMAIN,connectivitycheck.gstatic.com,real-ip"
+
+    # ---- [共用] HP 打印机 / 打印服务：真实 IP ----
+    - "DOMAIN-SUFFIX,hp.com,real-ip"
+    - "DOMAIN-SUFFIX,hp.com.cn,real-ip"
+    - "DOMAIN-SUFFIX,hpeprint.com,real-ip"
+    - "DOMAIN-SUFFIX,hpconnected.com,real-ip"
+    - "DOMAIN-SUFFIX,hpsmart.com,real-ip"
+    - "DOMAIN-SUFFIX,instantink.com,real-ip"
+
+    # ---- 已知境外服务：仅这些域名使用 Fake-IP ----
+    # Google / YouTube / Cloudflare
+    - "GEOSITE,google,fake-ip"
+    - "GEOSITE,youtube,fake-ip"
+    - "GEOSITE,cloudflare,fake-ip"
+    - "DOMAIN-SUFFIX,googlevideo.com,fake-ip"
+    - "DOMAIN-SUFFIX,ytimg.com,fake-ip"
+    - "DOMAIN-SUFFIX,googleapis.com,fake-ip"
+
+    # OpenAI / ChatGPT / Gemini / Anthropic / Claude
+    # 同时复用 V7 已定义的域名规则提供器；提供器未加载时仍有下方域名规则兜底。
+    - "RULE-SET,openai,fake-ip"
+    - "RULE-SET,anthropic,fake-ip"
+    - "RULE-SET,gemini,fake-ip"
+    - "GEOSITE,openai,fake-ip"
+    - "DOMAIN-SUFFIX,openai.com,fake-ip"
+    - "DOMAIN-SUFFIX,chatgpt.com,fake-ip"
+    - "DOMAIN-SUFFIX,oaistatic.com,fake-ip"
+    - "DOMAIN-SUFFIX,oaiusercontent.com,fake-ip"
+    - "DOMAIN-SUFFIX,anthropic.com,fake-ip"
+    - "DOMAIN-SUFFIX,claude.ai,fake-ip"
+    - "DOMAIN-SUFFIX,google-gemini.com,fake-ip"
+
+    # Telegram
+    - "GEOSITE,telegram,fake-ip"
+    - "DOMAIN-SUFFIX,telegram.org,fake-ip"
+    - "DOMAIN-SUFFIX,t.me,fake-ip"
+
+    # TikTok
+    - "RULE-SET,tiktok,fake-ip"
+    - "GEOSITE,tiktok,fake-ip"
+    - "DOMAIN-SUFFIX,tiktok.com,fake-ip"
+    - "DOMAIN-SUFFIX,tiktokcdn.com,fake-ip"
+    - "DOMAIN-SUFFIX,byteoversea.com,fake-ip"
+    - "DOMAIN-SUFFIX,musical.ly,fake-ip"
+
+    # 兜底：未列入上方境外域名名单的域名一律返回真实 IP
+    - "MATCH,real-ip"
+
+  # 基础 DNS：仅用于解析 DoH 服务端等域名
+  default-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+
+  # 默认 DNS
+  nameserver:
+    - "https://dns.alidns.com/dns-query"
+    - "https://doh.pub/dns-query"
+
+  # 备用境外 DNS
+  fallback:
+    - "https://dns.google/dns-query"
+    - "https://cloudflare-dns.com/dns-query"
+
+  # 代理节点域名解析
+  proxy-server-nameserver:
+    - "https://dns.alidns.com/dns-query"
+    - "https://doh.pub/dns-query"
+
+  # 域名解析策略
+  nameserver-policy:
+    # Google、YouTube、Cloudflare
+    "geosite:google,youtube,cloudflare":
+      - "https://dns.google/dns-query"
+      - "https://cloudflare-dns.com/dns-query"
+
+    # OpenAI
+    "geosite:openai":
+      - "https://dns.google/dns-query"
+      - "https://cloudflare-dns.com/dns-query"
+
+    # Anthropic / Claude（geosite 条目为占位，挂空无影响）
+    "geosite:anthropic":
+      - "https://dns.google/dns-query"
+      - "https://cloudflare-dns.com/dns-query"
+
+    "+.anthropic.com":
+      - "https://dns.google/dns-query"
+      - "https://cloudflare-dns.com/dns-query"
+
+    "+.claude.ai":
+      - "https://dns.google/dns-query"
+      - "https://cloudflare-dns.com/dns-query"
+
+    # TikTok、Telegram
+    "geosite:tiktok,telegram":
+      - "https://dns.google/dns-query"
+      - "https://cloudflare-dns.com/dns-query"
+
+    # 国内及私有域名
+    "geosite:cn,private":
+      - "https://dns.alidns.com/dns-query"
+      - "https://doh.pub/dns-query"
+
+    # 被墙域名直接使用海外 DNS（等效于 fallback-filter 的 geosite 判断）
+    # 仅在 GeoSite 数据库包含 gfw 标签时有效；加载报错时先删除本条
+    "geosite:gfw":
+      - "https://dns.google/dns-query"
+      - "https://cloudflare-dns.com/dns-query"
+
+  # 污染地址过滤：nameserver 结果落入这些网段时，改用 fallback
+  # 含保留、组播、广播及文档示例网段；不要加入私有网段（会误伤内网域名）
+  fallback-filter:
+    geoip: false
+    ipcidr:
+      - 240.0.0.0/4
+      - 224.0.0.0/4
+      - 255.255.255.255/32
+      - 0.0.0.0/8
+      - 127.0.0.0/8
+      - 169.254.0.0/16
+      - 192.0.2.0/24
+      - 198.51.100.0/24
+      - 203.0.113.0/24
+
+  nxdomain-cache: true
+
+# ============================================================
+# 流量嗅探
+# ============================================================
+sniffer:
+  enable: true
+  parse-pure-ip: true
+
+  sniff:
+    HTTP:
+      ports:
+        - 80
+        - 8080-8880
+      # 不覆写目标地址，保留 App 自己选的 CDN IP
+      override-destination: false
+
+    TLS:
+      ports:
+        - 443
+        - 8443
+      override-destination: false
+
+    QUIC:
+      ports:
+        - 443
+
+  # 关键境外服务域名：强制嗅探还原域名
+  force-domain:
+    - "+.googlevideo.com"
+    - "+.youtube.com"
+    - "+.ytimg.com"
+    - "+.openai.com"
+    - "+.chatgpt.com"
+    - "+.oaistatic.com"
+    - "+.oaiusercontent.com"
+    - "+.anthropic.com"
+    - "+.claude.ai"
+    - "+.googleapis.com"
+    - "+.telegram.org"
+    - "+.t.me"
+    - "+.tiktok.com"
+    - "+.tiktokcdn.com"
+    - "+.byteoversea.com"
+    - "+.musical.ly"
+
+  # 跳过本地、私有及链路本地源地址
+  skip-src-address:
+    - 127.0.0.0/8
+    - 10.0.0.0/8
+    - 172.16.0.0/12
+    - 192.168.0.0/16
+    - 169.254.0.0/16
+
+  skip-domain:
+    # ---- 本列表独有 ----
+    # Apple 推送与系统服务（证书固定）
+    - "+.push.apple.com"
+    - "+.apple.com"
+
+    # Xiaomi / MIUI
+    - "dlg.io.mi.com"
+    - "+.mi.com"
+    - "+.miui.com"
+
+    # 微信 / 微博：不嗅探，减少自有协议被干扰
+    - "+.weixin.qq.com"
+    - "+.wechat.com"
+    - "+.qpic.cn"
+    - "+.qlogo.cn"
+    - "+.weibo.com"
+    - "+.weibo.cn"
+    - "+.sinaimg.cn"
+    - "+.sinaimg.com"
+
+    # 企业办公服务（对嗅探敏感）
+    - "+.wecom.qq.com"
+    - "+.meeting.tencent.com"
+
+    # ---- [共用] NTP 时间同步 ----
+    - "time.android.com"
+    - "time.apple.com"
+    - "time.cloudflare.com"
+    - "time.google.com"
+    - "pool.ntp.org"
+    - "+.pool.ntp.org"
+    - "time1.cloud.tencent.com"
+    - "+.ntp.tencent.com"
+    - "+.ntp.aliyun.com"
+    - "ntp1.aliyun.com"
+    - "ntp2.aliyun.com"
+    - "ntp3.aliyun.com"
+    - "ntp4.aliyun.com"
+    - "ntp5.aliyun.com"
+    - "ntp6.aliyun.com"
+    - "ntp7.aliyun.com"
+    - "+.ntp.ntsc.ac.cn"
+    - "+.cn.ntp.org.cn"
+
+    # ---- [共用] 微软网络连通性检测 ----
+    - "+.msftncsi.com"
+    - "+.msftconnecttest.com"
+
+    # ---- [共用] 华为 / 鸿蒙服务 ----
+    - "+.huawei.com"
+    - "+.dbankcloud.cn"
+    - "+.dbankcloud.com"
+    - "+.hicloud.com"
+    - "+.huaweicloud.com"
+    - "+.droi.com"
+    - "+.droitong.com"
+    - "+.droigroup.com"
+    - "+.droibaascdn.com"
+    - "connectivitycheck.platform.hicloud.com"
+
+    # ---- [共用] Google 中国及 GMS 核心 ----
+    - "lens.l.google.com"
+    - "google.cn"
+    - "+.google.cn"
+    - "checkin.google.com"
+    - "www.googleapis.com"
+    - "oauth2.googleapis.com"
+    - "+.services.googleapis.cn"
+    - "+.xn--ngstr-lra8j.com"
+    - "mtalk.google.com"
+    - "+.mtalk.google.com"
+    - "android.clients.google.com"
+    - "connectivity.gstatic.com"
+    - "connectivitycheck.gstatic.com"
+
+    # ---- [共用] HP 打印机 / 打印服务（直连） ----
+    - "+.hp.com"
+    - "+.hp.com.cn"
+    - "+.hpeprint.com"
+    - "+.hpconnected.com"
+    - "+.hpsmart.com"
+    - "+.instantink.com"
+
+# ============================================================
+# TUN
+# ============================================================
+tun:
+  enable: true
+
+  # 若仍有卡顿，可测试改为 system
+  stack: mixed
+
+  auto-route: true
+  auto-detect-interface: true
+  strict-route: true
+
+  dns-hijack:
+    - "any:53"
+    - "tcp://any:53"
+
+  # IPv4 全局路由（IPv6 已关闭，IPv6 路由段已注释）
+  route-address:
+    - 0.0.0.0/1
+    - 128.0.0.0/1
+    # IPv6 路由：已关闭 IPv6，恢复时取消下面两行注释
+    # - "::/1"
+    # - "8000::/1"
+
+  # 排除局域网、私有地址、组播及 CGNAT（含打印机发现所需的 mDNS 组播）
+  route-exclude-address:
+    - 192.168.0.0/16
+    - 10.0.0.0/8
+    - 172.16.0.0/12
+    - 127.0.0.0/8
+    - 169.254.0.0/16
+    - 224.0.0.0/4
+    - 100.64.0.0/10
+    # IPv6：私有(ULA)、链路本地、组播（已关闭 IPv6，恢复时取消下面三行注释）
+    # - "fc00::/7"
+    # - "fe80::/10"
+    # - "ff00::/8"
+
+  # 手机端默认值；桌面端可改为 1450
+  mtu: 1400
+
+# ============================================================
+# 规则集提供器
+# ============================================================
+rule-providers:
+  openai:
+    type: http
+    behavior: domain
+    format: yaml
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/openai.yaml"
+    path: ./ruleset/openai.yaml
+    interval: 86400
+
+  anthropic:
+    type: http
+    behavior: domain
+    format: yaml
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/anthropic.yaml"
+    path: ./ruleset/anthropic.yaml
+    interval: 86400
+
+  gemini:
+    type: http
+    behavior: domain
+    format: yaml
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google-gemini.yaml"
+    path: ./ruleset/gemini.yaml
+    interval: 86400
+
+  telegram-ip:
+    type: http
+    behavior: ipcidr
+    format: yaml
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/telegram.yaml"
+    path: ./ruleset/telegram-ip.yaml
+    interval: 86400
+
+  tiktok:
+    type: http
+    behavior: domain
+    format: yaml
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/tiktok.yaml"
+    path: ./ruleset/tiktok.yaml
+    interval: 86400
+
+  # HP 打印机直连规则集
+  hp-direct:
+    type: http
+    behavior: classical
+    format: text
+    url: "https://raw.githubusercontent.com/gang4399/CLS/refs/heads/main/hp-direct.list"
+    path: ./ruleset/hp-direct.list
+    interval: 86400
