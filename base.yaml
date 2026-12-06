@@ -82,7 +82,7 @@ dns:
     - "+.yufanai.com"
     - "+.eprintsw.com"
     - "+.cubeagent.app"
-    - "models.969991.xyz"
+    - "+.969991.xyz"
     - "+.gh-proxy.org"
 
     # ---- [共用] NTP 时间同步 ----
